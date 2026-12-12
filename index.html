@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LUMEN — Maze Runner</title>
+<style>
+  :root{
+    --bg:#070812; --panel:rgba(255,255,255,.055); --panel2:rgba(255,255,255,.09);
+    --line:rgba(255,255,255,.12); --text:#f2f3ff; --muted:#9aa0c3;
+    --violet:#7c5cff; --cyan:#22d3ee; --pink:#f472b6; --gold:#fbbf24; --green:#34d399;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:
+      radial-gradient(900px 600px at 15% -10%, rgba(124,92,255,.35), transparent 60%),
+      radial-gradient(800px 600px at 90% 0%, rgba(34,211,238,.22), transparent 60%),
+      radial-gradient(700px 700px at 50% 115%, rgba(244,114,182,.18), transparent 60%),
+      var(--bg);
+    display:flex;flex-direction:column;align-items:center;padding:18px 14px 28px;
+    overflow-x:hidden;
+  }
+  header{text-align:center;margin:4px 0 14px}
+  h1{
+    margin:0;font-size:clamp(30px,6vw,46px);letter-spacing:.35em;font-weight:800;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-indent:.35em;
+  }
+  .tagline{color:var(--muted);font-size:13px;letter-spacing:.18em;text-transform:uppercase;margin-top:2px}
+  .layout{display:flex;gap:16px;align-items:flex-start;justify-content:center;flex-wrap:wrap;width:100%;max-width:1060px}
+  .stage{
+    position:relative;background:var(--panel);border:1px solid var(--line);
+    border-radius:22px;padding:14px;backdrop-filter:blur(10px);
+    box-shadow:0 24px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  canvas#game{display:block;border-radius:14px;touch-action:none;max-width:calc(100vw - 56px);height:auto}
+  .hud{display:flex;gap:10px;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+  .stat{
+    flex:1;min-width:84px;text-align:center;background:var(--panel2);
+    border:1px solid var(--line);border-radius:14px;padding:8px 6px;
+  }
+  .stat .label{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+  .stat .value{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .stat .value.gold{color:var(--gold)} .stat .value.cyan{color:var(--cyan)}
+  .side{display:flex;flex-direction:column;gap:14px;width:250px;max-width:calc(100vw - 28px)}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;backdrop-filter:blur(10px);
+    box-shadow:0 18px 44px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.07);
+  }
+  .card h2{margin:0 0 12px;font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{
+    font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:10px 8px;cursor:pointer;font-size:14px;font-weight:600;
+    transition:transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  button:hover{background:rgba(255,255,255,.15);transform:translateY(-1px)}
+  button:active{transform:translateY(0) scale(.98)}
+  button.active{
+    background:linear-gradient(135deg,var(--violet),#5b3df0);border-color:transparent;
+    box-shadow:0 8px 22px rgba(124,92,255,.45);
+  }
+  .row{display:flex;gap:8px}.row button{flex:1}
+  .primary{
+    width:100%;padding:13px;font-size:15px;border:none;color:#fff;
+    background:linear-gradient(135deg,var(--cyan),var(--violet) 55%,var(--pink));
+    box-shadow:0 12px 28px rgba(124,92,255,.45);
+  }
+  .primary:hover{filter:brightness(1.08);background:linear-gradient(135deg,var(--cyan),var(--violet) 55%,var(--pink))}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;font-size:14px}
+  .switch{position:relative;width:46px;height:26px;flex:none}
+  .switch input{opacity:0;width:0;height:0;position:absolute}
+  .track{
+    position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.16);
+    border:1px solid var(--line);transition:.2s;cursor:pointer;
+  }
+  .track::after{
+    content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+    background:#fff;transition:.2s;box-shadow:0 2px 8px rgba(0,0,0,.4);
+  }
+  .switch input:checked + .track{background:linear-gradient(135deg,var(--violet),var(--cyan))}
+  .switch input:checked + .track::after{transform:translateX(20px)}
+  canvas#minimap{display:block;width:100%;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
+  .keys{color:var(--muted);font-size:12.5px;line-height:1.9}
+  kbd{
+    background:rgba(255,255,255,.12);border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:6px;padding:1px 6px;font-family:inherit;font-size:11px;color:var(--text);
+  }
+  .dpad{display:none;margin:14px auto 0;width:168px;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center}
+  .dpad button{height:52px;font-size:19px;border-radius:14px;padding:0}
+  .dpad .blank{visibility:hidden}
+  @media (pointer:coarse){ .dpad{display:grid} .keys{display:none} }
+  .overlay{
+    position:absolute;inset:0;border-radius:22px;display:flex;align-items:center;justify-content:center;
+    background:rgba(5,6,18,.66);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .35s ease;z-index:5;
+  }
+  .overlay.show{opacity:1;pointer-events:auto}
+  .winbox{
+    text-align:center;padding:30px 34px;border-radius:22px;max-width:88%;
+    background:linear-gradient(160deg,rgba(124,92,255,.28),rgba(34,211,238,.14)),rgba(13,14,32,.92);
+    border:1px solid rgba(255,255,255,.22);box-shadow:0 30px 70px rgba(0,0,0,.6);
+    transform:scale(.9) translateY(14px);transition:transform .4s cubic-bezier(.2,1.4,.4,1);
+  }
+  .overlay.show .winbox{transform:scale(1) translateY(0)}
+  .winbox .trophy{font-size:52px;line-height:1;filter:drop-shadow(0 8px 20px rgba(251,191,36,.55))}
+  .winbox h2{margin:10px 0 4px;font-size:28px;letter-spacing:.06em}
+  .winbox .sub{color:var(--muted);margin-bottom:16px;font-size:14px}
+  .winstats{display:flex;gap:10px;justify-content:center;margin-bottom:18px;flex-wrap:wrap}
+  .winstats .stat{min-width:92px}
+  .newbest{
+    display:inline-block;margin-bottom:14px;padding:5px 14px;border-radius:99px;font-size:12px;font-weight:800;
+    letter-spacing:.14em;color:#1a1205;background:linear-gradient(90deg,var(--gold),#f59e0b);
+    box-shadow:0 8px 22px rgba(251,191,36,.45);
+  }
+  .hidden{display:none!important}
+  footer{color:var(--muted);font-size:12px;margin-top:18px;text-align:center;letter-spacing:.08em}
+  .confetti{position:absolute;width:8px;height:13px;border-radius:2px;pointer-events:none;z-index:6}
+</style>
+</head>
+<body>
+<header>
+  <h1>LUMEN</h1>
+  <div class="tagline">Maze Runner</div>
+</header>
+
+<div class="layout">
+  <div class="stage" id="stage">
+    <div class="hud">
+      <div class="stat"><div class="label">Level</div><div class="value cyan" id="hudLevel">1</div></div>
+      <div class="stat"><div class="label">Time</div><div class="value" id="hudTime">0:00.0</div></div>
+      <div class="stat"><div class="label">Moves</div><div class="value" id="hudMoves">0</div></div>
+      <div class="stat"><div class="label">Stars</div><div class="value gold" id="hudStars">0/3</div></div>
+      <div class="stat"><div class="label">Best</div><div class="value" id="hudBest">—</div></div>
+    </div>
+    <canvas id="game" width="620" height="620"></canvas>
+    <div class="dpad" id="dpad">
+      <span class="blank"></span><button data-dir="up" aria-label="Up">▲</button><span class="blank"></span>
+      <button data-dir="left" aria-label="Left">◀</button><button data-dir="down" aria-label="Down">▼</button><button data-dir="right" aria-label="Right">▶</button>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="winbox">
+        <div class="trophy">🏆</div>
+        <h2 id="winTitle">Level Complete!</h2>
+        <div class="sub" id="winSub">You found the light.</div>
+        <div class="newbest hidden" id="newBest">★ NEW BEST TIME ★</div>
+        <div class="winstats">
+          <div class="stat"><div class="label">Time</div><div class="value" id="winTime">0:00.0</div></div>
+          <div class="stat"><div class="label">Moves</div><div class="value" id="winMoves">0</div></div>
+          <div class="stat"><div class="label">Stars</div><div class="value gold" id="winStars">0/3</div></div>
+          <div class="stat"><div class="label">Score</div><div class="value cyan" id="winScore">0</div></div>
+        </div>
+        <button class="primary" id="nextBtn">Next Level →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>Difficulty</h2>
+      <div class="seg" id="diffSeg">
+        <button data-diff="easy">Easy · 11×11</button>
+        <button data-diff="medium">Medium · 17×17</button>
+        <button data-diff="hard">Hard · 23×23</button>
+        <button data-diff="expert">Expert · 31×31</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>View</h2>
+      <div class="toggle"><span>🌫️ Fog of war</span>
+        <label class="switch"><input type="checkbox" id="fogToggle"><span class="track"></span></label></div>
+      <div class="toggle"><span>🗺️ Minimap</span>
+        <label class="switch"><input type="checkbox" id="mapToggle" checked><span class="track"></span></label></div>
+      <div class="toggle"><span>✨ Trail</span>
+        <label class="switch"><input type="checkbox" id="trailToggle" checked><span class="track"></span></label></div>
+    </div>
+    <div class="card" id="mapCard">
+      <h2>Minimap</h2>
+      <canvas id="minimap" width="218" height="218"></canvas>
+    </div>
+    <div class="card">
+      <button class="primary" id="newBtn">↻ &nbsp;New Maze</button>
+      <div class="row" style="margin-top:8px">
+        <button id="hintBtn">💡 Hint</button>
+        <button id="resetBtn">Reset Level</button>
+      </div>
+    </div>
+    <div class="card keys">
+      <h2>Controls</h2>
+      Move with <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><br>
+      Hold a key to keep gliding. Swipe or use the pad on touch screens.<br>
+      <kbd>N</kbd> new maze · <kbd>H</kbd> hint · <kbd>F</kbd> fog · <kbd>Enter</kbd> next level<br>
+      Collect the 3 gold stars for bonus score, then reach the glowing portal.
+    </div>
+  </div>
+</div>
+<footer>Procedurally generated · every maze is unique · best times saved locally</footer>
+<script>
+"use strict";
+/* ================= LUMEN — Maze Runner =================
+   Single-file procedural maze game. No dependencies.
+   Maze: iterative DFS (recursive backtracker) + loop braiding.
+   Rendering: canvas with animated glow player, fog of war, minimap. */
+
+const DIFFS = {
+  easy:   { cols: 11, rows: 11, braid: 0.10, label: "Easy" },
+  medium: { cols: 17, rows: 17, braid: 0.07, label: "Medium" },
+  hard:   { cols: 23, rows: 23, braid: 0.05, label: "Hard" },
+  expert: { cols: 31, rows: 31, braid: 0.035, label: "Expert" }
+};
+const DIRS = {
+  up:    { dx: 0, dy: -1, wall: "top",    opp: "bottom" },
+  down:  { dx: 0, dy:  1, wall: "bottom", opp: "top" },
+  left:  { dx: -1, dy: 0, wall: "left",   opp: "right" },
+  right: { dx: 1, dy: 0,  wall: "right",  opp: "left" }
+};
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const mini = document.getElementById("minimap");
+const mctx = mini.getContext("2d");
+const $ = id => document.getElementById(id);
+
+let diff = localStorage.getItem("lumen-diff") || "medium";
+if (!DIFFS[diff]) diff = "medium";
+let level = 1;
+let grid = [], cols = 0, rows = 0, cell = 10;
+let player = { x: 0, y: 0 };            // logical cell
+let renderPos = { x: 0, y: 0 };         // animated position (cell units)
+let goal = { x: 0, y: 0 };
+let stars = [];                          // {x,y,taken}
+let visited = new Set();                 // "x,y" for fog + trail
+let moves = 0, startedAt = null, elapsed = 0, timerId = null;
+let won = false, hintPath = null, hintUntil = 0;
+let heldDir = null, lastStepAt = 0;
+const STEP_MS = 118;                     // glide speed when holding a key
+
+/* ---------- maze generation ---------- */
+function generateMaze(c, r, braid) {
+  const cells = [];
+  for (let y = 0; y < r; y++) for (let x = 0; x < c; x++)
+    cells.push({ x, y, walls: { top: true, right: true, bottom: true, left: true }, seen: false });
+  const at = (x, y) => (x < 0 || y < 0 || x >= c || y >= r) ? null : cells[y * c + x];
+  const stack = [cells[0]];
+  cells[0].seen = true;
+  while (stack.length) {
+    const cur = stack[stack.length - 1];
+    const options = [];
+    for (const name of Object.keys(DIRS)) {
+      const d = DIRS[name], n = at(cur.x + d.dx, cur.y + d.dy);
+      if (n && !n.seen) options.push([d, n]);
+    }
+    if (!options.length) { stack.pop(); continue; }
+    const [d, next] = options[(Math.random() * options.length) | 0];
+    cur.walls[d.wall] = false;
+    next.walls[d.opp] = false;
+    next.seen = true;
+    stack.push(next);
+  }
+  // Braiding: knock out a few extra walls so there are loops / shortcuts.
+  for (const cur of cells) {
+    if (Math.random() > braid) continue;
+    const closed = Object.keys(DIRS).filter(n => {
+      const d = DIRS[n];
+      return cur.walls[d.wall] && at(cur.x + d.dx, cur.y + d.dy);
+    });
+    if (!closed.length) continue;
+    const d = DIRS[closed[(Math.random() * closed.length) | 0]];
+    cur.walls[d.wall] = false;
+    at(cur.x + d.dx, cur.y + d.dy).walls[d.opp] = false;
+  }
+  return cells;
+}
+const cellAt = (x, y) => grid[y * cols + x];
+
+/* BFS shortest path (for hint + star placement sanity) */
+function findPath(sx, sy, tx, ty) {
+  const prev = new Map(), q = [[sx, sy]];
+  prev.set(sx + "," + sy, null);
+  while (q.length) {
+    const [x, y] = q.shift();
+    if (x === tx && y === ty) break;
+    const cur = cellAt(x, y);
+    for (const name of Object.keys(DIRS)) {
+      const d = DIRS[name];
+      if (cur.walls[d.wall]) continue;
+      const nx = x + d.dx, ny = y + d.dy, key = nx + "," + ny;
+      if (!prev.has(key)) { prev.set(key, x + "," + y); q.push([nx, ny]); }
+    }
+  }
+  if (!prev.has(tx + "," + ty)) return [];
+  const path = [];
+  let k = tx + "," + ty;
+  while (k) { const [x, y] = k.split(",").map(Number); path.push({ x, y }); k = prev.get(k); }
+  return path.reverse();
+}
+
+/* ---------- game setup ---------- */
+function fmtTime(ms) {
+  const t = Math.max(0, ms) / 1000;
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1);
+}
+function bestKey() { return "lumen-best-" + diff; }
+function getBest() { const v = Number(localStorage.getItem(bestKey())); return v > 0 ? v : null; }
+
+function newGame(keepLevel) {
+  if (!keepLevel) level = 1;
+  const cfg = DIFFS[diff];
+  // Levels grow slightly within a difficulty, capped for playability.
+  const grow = Math.min(6, (level - 1) * 2);
+  cols = cfg.cols + grow; rows = cfg.rows + grow;
+  grid = generateMaze(cols, rows, cfg.braid);
+  player = { x: 0, y: 0 };
+  renderPos = { x: 0, y: 0 };
+  goal = { x: cols - 1, y: rows - 1 };
+  // Place 3 stars away from start/goal and from each other.
+  stars = [];
+  let guard = 0;
+  while (stars.length < 3 && guard++ < 400) {
+    const x = (Math.random() * cols) | 0, y = (Math.random() * rows) | 0;
+    if ((x === 0 && y === 0) || (x === goal.x && y === goal.y)) continue;
+    if (Math.abs(x) + Math.abs(y) < cols * 0.5) continue;
+    if (stars.some(s => Math.abs(s.x - x) + Math.abs(s.y - y) < cols * 0.35)) continue;
+    stars.push({ x, y, taken: false });
+  }
+  visited = new Set(["0,0"]);
+  moves = 0; elapsed = 0; startedAt = null; won = false;
+  hintPath = null; heldDir = null;
+  stopTimer();
+  $("overlay").classList.remove("show");
+  fitCanvas();
+  updateHud();
+  draw();
+}
+
+function fitCanvas() {
+  const size = Math.min(620, Math.max(300, window.innerWidth - 330));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.style.width = size + "px";
+  canvas.style.height = size + "px";
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cell = size / cols;
+  canvas.dataset.size = size;
+}
+
+/* ---------- timer / HUD ---------- */
+function startTimer() {
+  if (timerId) return;
+  startedAt = performance.now() - elapsed;
+  timerId = setInterval(() => {
+    elapsed = performance.now() - startedAt;
+    $("hudTime").textContent = fmtTime(elapsed);
+  }, 100);
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+function updateHud() {
+  $("hudLevel").textContent = level;
+  $("hudTime").textContent = fmtTime(elapsed);
+  $("hudMoves").textContent = moves;
+  $("hudStars").textContent = stars.filter(s => s.taken).length + "/" + stars.length;
+  const best = getBest();
+  $("hudBest").textContent = best ? fmtTime(best) : "—";
+}
+
+/* ---------- rendering ---------- */
+function draw(now) {
+  now = now || performance.now();
+  const size = Number(canvas.dataset.size || 620);
+  const fog = $("fogToggle").checked;
+  const showTrail = $("trailToggle").checked;
+
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, "#10122b"); bg.addColorStop(0.55, "#0b0d24"); bg.addColorStop(1, "#160f2e");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Checkerboard floor + trail
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if ((x + y) % 2 === 0) {
+      ctx.fillStyle = "rgba(255,255,255,0.028)";
+      ctx.fillRect(x * cell, y * cell, cell, cell);
+    }
+    if (showTrail && visited.has(x + "," + y)) {
+      ctx.fillStyle = "rgba(34,211,238,0.10)";
+      ctx.beginPath();
+      ctx.arc((x + 0.5) * cell, (y + 0.5) * cell, cell * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Hint path
+  if (hintPath && now < hintUntil) {
+    const alpha = Math.min(1, (hintUntil - now) / 600) * 0.85;
+    ctx.strokeStyle = "rgba(251,191,36," + alpha + ")";
+    ctx.lineWidth = Math.max(2, cell * 0.16);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.setLineDash([cell * 0.32, cell * 0.24]);
+    ctx.beginPath();
+    hintPath.forEach((p, i) => {
+      const px = (p.x + 0.5) * cell, py = (p.y + 0.5) * cell;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Stars
+  for (const s of stars) {
+    if (s.taken) continue;
+    const cx = (s.x + 0.5) * cell, cy = (s.y + 0.5) * cell;
+    const pulse = 1 + Math.sin(now / 320 + s.x) * 0.14;
+    drawStar(cx, cy, cell * 0.30 * pulse, cell * 0.14 * pulse);
+  }
+
+  // Goal portal
+  const gx = (goal.x + 0.5) * cell, gy = (goal.y + 0.5) * cell;
+  const gp = 1 + Math.sin(now / 260) * 0.10;
+  const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, cell * 0.95);
+  glow.addColorStop(0, "rgba(52,211,153,0.55)");
+  glow.addColorStop(1, "rgba(52,211,153,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(gx - cell, gy - cell, cell * 2, cell * 2);
+  ctx.save();
+  ctx.translate(gx, gy);
+  ctx.rotate(now / 1400);
+  ctx.strokeStyle = "#34d399";
+  ctx.lineWidth = Math.max(2, cell * 0.11);
+  ctx.setLineDash([cell * 0.30, cell * 0.18]);
+  ctx.beginPath(); ctx.arc(0, 0, cell * 0.32 * gp, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#a7f3d0";
+  ctx.beginPath(); ctx.arc(gx, gy, cell * 0.13 * gp, 0, Math.PI * 2); ctx.fill();
+
+  // Walls (rounded, gradient stroke)
+  const wg = ctx.createLinearGradient(0, 0, size, size);
+  wg.addColorStop(0, "#8b7bff"); wg.addColorStop(0.5, "#6d5df6"); wg.addColorStop(1, "#38b6d3");
+  ctx.strokeStyle = wg;
+  ctx.lineWidth = Math.max(2, cell * 0.14);
+  ctx.lineCap = "round";
+  ctx.shadowColor = "rgba(124,92,255,0.55)";
+  ctx.shadowBlur = cell * 0.22;
+  ctx.beginPath();
+  for (const c of grid) {
+    const x = c.x * cell, y = c.y * cell;
+    if (c.walls.top)    { ctx.moveTo(x, y); ctx.lineTo(x + cell, y); }
+    if (c.walls.left)   { ctx.moveTo(x, y); ctx.lineTo(x, y + cell); }
+    if (c.y === rows - 1 && c.walls.bottom) { ctx.moveTo(x, y + cell); ctx.lineTo(x + cell, y + cell); }
+    if (c.x === cols - 1 && c.walls.right)  { ctx.moveTo(x + cell, y); ctx.lineTo(x + cell, y + cell); }
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Player (animated glide toward logical cell)
+  renderPos.x += (player.x - renderPos.x) * 0.32;
+  renderPos.y += (player.y - renderPos.y) * 0.32;
+  if (Math.abs(player.x - renderPos.x) < 0.002) renderPos.x = player.x;
+  if (Math.abs(player.y - renderPos.y) < 0.002) renderPos.y = player.y;
+  const px = (renderPos.x + 0.5) * cell, py = (renderPos.y + 0.5) * cell;
+  const pr = cell * 0.30 * (1 + Math.sin(now / 240) * 0.05);
+  const pglow = ctx.createRadialGradient(px, py, 0, px, py, cell * 1.15);
+  pglow.addColorStop(0, "rgba(244,114,182,0.50)");
+  pglow.addColorStop(1, "rgba(244,114,182,0)");
+  ctx.fillStyle = pglow;
+  ctx.fillRect(px - cell * 1.2, py - cell * 1.2, cell * 2.4, cell * 2.4);
+  const pg = ctx.createRadialGradient(px - pr * 0.35, py - pr * 0.35, pr * 0.1, px, py, pr);
+  pg.addColorStop(0, "#ffffff"); pg.addColorStop(0.35, "#f9a8d4"); pg.addColorStop(1, "#db2777");
+  ctx.fillStyle = pg;
+  ctx.shadowColor = "rgba(244,114,182,0.8)";
+  ctx.shadowBlur = cell * 0.45;
+  ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  // Eyes look toward movement
+  const look = heldDir ? DIRS[heldDir] : { dx: 0, dy: 0 };
+  ctx.fillStyle = "#2b0a1c";
+  for (const sgn of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(px + sgn * pr * 0.34 + look.dx * pr * 0.22,
+            py - pr * 0.08 + look.dy * pr * 0.22, pr * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Fog of war: darken everything beyond a soft radius around the player.
+  if (fog) {
+    const radius = cell * 3.4;
+    const fg = ctx.createRadialGradient(px, py, radius * 0.35, px, py, radius);
+    fg.addColorStop(0, "rgba(4,5,16,0)");
+    fg.addColorStop(0.75, "rgba(4,5,16,0.72)");
+    fg.addColorStop(1, "rgba(4,5,16,0.97)");
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  drawMinimap();
+  requestAnimationFrame(draw);
+}
+
+function drawStar(cx, cy, outer, inner) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-Math.PI / 2);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = (i / 10) * Math.PI * 2;
+    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#fbbf24";
+  ctx.shadowColor = "rgba(251,191,36,0.9)";
+  ctx.shadowBlur = outer * 0.9;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMinimap() {
+  if (!$("mapToggle").checked) return;
+  const S = mini.width, mc = S / cols;
+  mctx.fillStyle = "#0a0c20";
+  mctx.fillRect(0, 0, S, S);
+  mctx.fillStyle = "rgba(34,211,238,0.20)";
+  for (const key of visited) {
+    const [x, y] = key.split(",").map(Number);
+    mctx.fillRect(x * mc, y * mc, mc, mc);
+  }
+  mctx.strokeStyle = "rgba(139,123,255,0.85)";
+  mctx.lineWidth = 1;
+  mctx.beginPath();
+  for (const c of grid) {
+    const x = c.x * mc, y = c.y * mc;
+    if (c.walls.top)  { mctx.moveTo(x, y); mctx.lineTo(x + mc, y); }
+    if (c.walls.left) { mctx.moveTo(x, y); mctx.lineTo(x, y + mc); }
+    if (c.y === rows - 1 && c.walls.bottom) { mctx.moveTo(x, y + mc); mctx.lineTo(x + mc, y + mc); }
+    if (c.x === cols - 1 && c.walls.right)  { mctx.moveTo(x + mc, y); mctx.lineTo(x + mc, y + mc); }
+  }
+  mctx.stroke();
+  mctx.fillStyle = "#fbbf24";
+  for (const s of stars) if (!s.taken) {
+    mctx.beginPath(); mctx.arc((s.x + 0.5) * mc, (s.y + 0.5) * mc, Math.max(2, mc * 0.28), 0, Math.PI * 2); mctx.fill();
+  }
+  mctx.fillStyle = "#34d399";
+  mctx.beginPath(); mctx.arc((goal.x + 0.5) * mc, (goal.y + 0.5) * mc, Math.max(2.5, mc * 0.34), 0, Math.PI * 2); mctx.fill();
+  mctx.fillStyle = "#f472b6";
+  mctx.beginPath(); mctx.arc((renderPos.x + 0.5) * mc, (renderPos.y + 0.5) * mc, Math.max(2.5, mc * 0.36), 0, Math.PI * 2); mctx.fill();
+}
+
+/* ---------- movement ---------- */
+function tryMove(name) {
+  if (won) return false;
+  const d = DIRS[name];
+  if (cellAt(player.x, player.y).walls[d.wall]) return false;
+  player.x += d.dx; player.y += d.dy;
+  moves++;
+  visited.add(player.x + "," + player.y);
+  if (!timerId) startTimer();
+  for (const s of stars) if (!s.taken && s.x === player.x && s.y === player.y) s.taken = true;
+  updateHud();
+  if (player.x === goal.x && player.y === goal.y) win();
+  return true;
+}
+
+function win() {
+  won = true;
+  stopTimer();
+  if (startedAt) elapsed = performance.now() - startedAt;
+  const prevBest = getBest();
+  const isBest = !prevBest || elapsed < prevBest;
+  if (isBest) localStorage.setItem(bestKey(), String(Math.round(elapsed)));
+  const starCount = stars.filter(s => s.taken).length;
+  const par = findPath(0, 0, goal.x, goal.y).length - 1;
+  const score = Math.max(100,
+    10000 - Math.round(elapsed / 100) - Math.max(0, moves - par) * 15 + starCount * 750 + (level - 1) * 250);
+  $("winTitle").textContent = "Level " + level + " Complete!";
+  $("winSub").textContent = starCount === stars.length
+    ? "Perfect run — every star collected. ✨"
+    : "You found the light. " + (stars.length - starCount) + " star(s) left behind.";
+  $("winTime").textContent = fmtTime(elapsed);
+  $("winMoves").textContent = moves;
+  $("winStars").textContent = starCount + "/" + stars.length;
+  $("winScore").textContent = score.toLocaleString();
+  $("newBest").classList.toggle("hidden", !isBest);
+  updateHud();
+  setTimeout(() => { $("overlay").classList.add("show"); confetti(); }, 350);
+}
+
+function confetti() {
+  const stage = $("stage");
+  const colors = ["#22d3ee", "#7c5cff", "#f472b6", "#fbbf24", "#34d399"];
+  for (let i = 0; i < 70; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti";
+    el.style.background = colors[i % colors.length];
+    el.style.left = (30 + Math.random() * 40) + "%";
+    el.style.top = "38%";
+    stage.appendChild(el);
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 120 + Math.random() * 260;
+    el.animate([
+      { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+      { transform: "translate(" + Math.cos(angle) * dist + "px," +
+                   (Math.sin(angle) * dist + 190) + "px) rotate(" + (Math.random() * 720 - 360) + "deg)",
+        opacity: 0 }
+    ], { duration: 1150 + Math.random() * 700, easing: "cubic-bezier(.15,.8,.4,1)" })
+      .onfinish = () => el.remove();
+  }
+}
+
+function showHint() {
+  if (won) return;
+  hintPath = findPath(player.x, player.y, goal.x, goal.y).slice(0, 14);
+  hintUntil = performance.now() + 2600;
+}
+
+/* ---------- input ---------- */
+const KEYMAP = {
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  w: "up", s: "down", a: "left", d: "right",
+  W: "up", S: "down", A: "left", D: "right"
+};
+document.addEventListener("keydown", e => {
+  if (KEYMAP[e.key]) {
+    e.preventDefault();
+    const dir = KEYMAP[e.key];
+    if (heldDir !== dir) { heldDir = dir; tryMove(dir); lastStepAt = performance.now(); }
+  } else if (e.key === "n" || e.key === "N") newGame(false);
+  else if (e.key === "h" || e.key === "H") showHint();
+  else if (e.key === "f" || e.key === "F") { const t = $("fogToggle"); t.checked = !t.checked; }
+  else if (e.key === "Enter" && won) { level++; newGame(true); }
+});
+document.addEventListener("keyup", e => {
+  if (KEYMAP[e.key] && heldDir === KEYMAP[e.key]) heldDir = null;
+});
+// Hold-to-glide loop
+setInterval(() => {
+  if (heldDir && !won && performance.now() - lastStepAt >= STEP_MS) {
+    if (tryMove(heldDir)) lastStepAt = performance.now();
+    else lastStepAt = performance.now() - STEP_MS + 60; // bump: retry soon, allows cornering
+  }
+}, 16);
+
+// Touch: swipe on canvas
+let touchStart = null;
+canvas.addEventListener("touchstart", e => {
+  const t = e.changedTouches[0];
+  touchStart = { x: t.clientX, y: t.clientY, at: performance.now() };
+}, { passive: true });
+canvas.addEventListener("touchmove", e => {
+  e.preventDefault();
+  if (!touchStart) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+  tryMove(dir);
+  touchStart = { x: t.clientX, y: t.clientY, at: performance.now() };
+}, { passive: false });
+canvas.addEventListener("touchend", () => { touchStart = null; });
+
+// On-screen D-pad (press + hold)
+document.querySelectorAll("#dpad button").forEach(btn => {
+  const dir = btn.dataset.dir;
+  const press = e => { e.preventDefault(); heldDir = dir; tryMove(dir); lastStepAt = performance.now(); };
+  const release = () => { if (heldDir === dir) heldDir = null; };
+  btn.addEventListener("touchstart", press, { passive: false });
+  btn.addEventListener("touchend", release);
+  btn.addEventListener("mousedown", press);
+  btn.addEventListener("mouseup", release);
+  btn.addEventListener("mouseleave", release);
+});
+
+/* ---------- controls ---------- */
+function syncDiffButtons() {
+  document.querySelectorAll("#diffSeg button").forEach(b =>
+    b.classList.toggle("active", b.dataset.diff === diff));
+}
+document.querySelectorAll("#diffSeg button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    diff = btn.dataset.diff;
+    localStorage.setItem("lumen-diff", diff);
+    syncDiffButtons();
+    newGame(false);
+  });
+});
+$("newBtn").addEventListener("click", () => newGame(false));
+$("resetBtn").addEventListener("click", () => newGame(true));
+$("hintBtn").addEventListener("click", showHint);
+$("nextBtn").addEventListener("click", () => { level++; newGame(true); });
+$("mapToggle").addEventListener("change", e => {
+  $("mapCard").classList.toggle("hidden", !e.target.checked);
+});
+window.addEventListener("resize", fitCanvas);
+
+/* ---------- boot ---------- */
+syncDiffButtons();
+newGame(false);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

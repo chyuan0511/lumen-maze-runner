@@ -1,0 +1,1 @@
+{"description":"LUMEN — a single-file procedural browser maze game. No dependencies.","name":"lumen-maze-runner","private":true,"scripts":{"start":"python3 -m http.server 8000"},"version":"1.0.0"}
